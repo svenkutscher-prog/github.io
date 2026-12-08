@@ -860,18 +860,19 @@ h1{margin:0;font:800 40px/1.02 "Bricolage Grotesque",Geist,sans-serif;letter-spa
       +(offen>0?'<div class="ig-kpi offen"><b>'+offen+'</b><span>offen bis Sonntag</span></div>'
                :'<div class="ig-kpi fertig"><b>✓</b><span>Wochenziel erreicht</span></div>')+'</div>';
 
-    // Tagesleiste: ✓ veröffentlicht · ○ geplant · ✎ Text fehlt · ! überfällig/Fehler · gestrichelt = freier Rhythmus-Tag
+    // Tagesleiste: ✓ veröffentlicht · Uhr = geplant · ✎ Text fehlt · ! überfällig/Fehler · gestrichelt = freier Rhythmus-Tag
     const tage=['Mo','Di','Mi','Do','Fr','Sa','So'];
+    const UHR='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
     h+='<div class="ig-days">'+tage.map((t,i)=>{
       const dt=plusTage(mo,i), d=ymd(dt), am=diese.filter(p=>p.datum===d), vorbei=d<heuteS;
-      let cls='', z='';
-      if(am.some(p=>p.status==='veroeffentlicht')){cls=' done';z='✓'}
-      else if(am.some(p=>p.status==='fehler')||(am.length&&vorbei)){cls=' verpasst';z='!'}
-      else if(am.some(p=>p.status==='entwurf')){cls=' text';z='✎'}
-      else if(am.length){cls=' plan';z='○'}
-      else if(!vorbei&&rhy.includes(dt.getDay())){cls=' frei'}
+      let cls='', z='', tip='';
+      if(am.some(p=>p.status==='veroeffentlicht')){cls=' done';z='✓';tip='gepostet'}
+      else if(am.some(p=>p.status==='fehler')||(am.length&&vorbei)){cls=' verpasst';z='!';tip='verpasst'}
+      else if(am.some(p=>p.status==='entwurf')){cls=' text';z='✎';tip='geplant, Text fehlt'}
+      else if(am.length){cls=' plan';z=UHR;tip='geplant, noch nicht gepostet'}
+      else if(!vorbei&&rhy.includes(dt.getDay())){cls=' frei';tip='Posting-Tag, noch nichts geplant'}
       if(d===heuteS) cls+=' heute';
-      return '<div class="ig-day'+cls+'"><i>'+z+'</i>'+t+'</div>';
+      return '<div class="ig-day'+cls+'"'+(tip?' title="'+tip+'"':'')+'><i>'+z+'</i>'+t+'</div>';
     }).join('')+'</div>';
 
     h+='<div class="ig-hr"></div><div class="ig-lbl">Nächste 4 Wochen geplant</div>';
