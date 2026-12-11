@@ -775,9 +775,9 @@ h1{margin:0;font:800 40px/1.02 "Bricolage Grotesque",Geist,sans-serif;letter-spa
   // ===== Fahrtenbuch (fotoArtisan): Fahrten ohne Zweck zuordnen – über die Funktion „fahrtenbuch“ =====
   // Zugang: Supabase-Adresse/Schlüssel wie bei Instagram (Einstellungen), dazu der Code FB_HANDY – einmal per Link …#fb=CODE oder im Fenster eingeben.
   const FB_ICON='M5 17h14M6 17l1.5-6h9L18 17M8 17v2M16 17v2M7.5 11L9 7h6l1.5 4M8 14h.01M16 14h.01';
-  let fb={offen:null,zwecke:[],anlaesse:[],fehler:'',laedt:false,auf:null};
+  let fb={offen:null,zwecke:[],anlaesse:[],stand:null,fehler:'',laedt:false,auf:null};
   (function(){const m=location.hash.match(/(?:^#|&)fb=([^&]+)/);if(m){try{localStorage.setItem('fb_code',decodeURIComponent(m[1]))}catch(e){}history.replaceState(null,'',location.pathname+location.search)}})();
-  const fbCode=()=>{try{return localStorage.getItem('fb_code')||''}catch(e){return ''}};
+  const fbCode=()=>{try{return localStorage.getItem('fb_code')||''}catch(e){return ''}};   // eigener Code (Secret FB_HANDY), getrennt vom myplan-Code
   async function fbRufe(body){
     const zg=instaZugang(); if(!zg) throw new Error('Supabase-Zugang fehlt (Einstellungen wie bei Instagram)');
     const h={'Content-Type':'application/json',apikey:zg.key}; if(zg.key.startsWith('eyJ')) h.Authorization='Bearer '+zg.key;
@@ -787,13 +787,15 @@ h1{margin:0;font:800 40px/1.02 "Bricolage Grotesque",Geist,sans-serif;letter-spa
   async function ladeFahrten(holen){
     if(!instaZugang()||!fbCode()){fb.fehler=!fbCode()?'code':'zugang';fbZeigen();return}
     fb.laedt=true; fbZeigen();
-    try{const j=await fbRufe({aktion:'handy_offen',holen:!!holen}); fb.offen=j.offen||[]; fb.zwecke=j.zwecke||[]; fb.anlaesse=j.anlaesse||[]; fb.fehler=''}
+    try{const j=await fbRufe({aktion:'handy_offen',holen:!!holen}); fb.offen=j.offen||[]; fb.zwecke=j.zwecke||[]; fb.anlaesse=j.anlaesse||[]; fb.stand=j.stand||null; fb.fehler=''}
     catch(e){fb.fehler=e.message}
     fb.laedt=false; fbZeigen(); if(fbSheet) fbSheet.zeichne();
   }
   const fbZeit=iso=>{const d=new Date(iso);return d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'})+' · '+d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})};
   const fbOrt=s=>{const t=String(s||'').split(',').map(x=>x.trim()).filter(Boolean);return t.length>2?t[t.length-2].replace(/\s*\(.*\)/,''):(t[t.length-1]||'–')};
   const fbKm=n=>String(Math.round((+n||0)*10)/10).replace('.',',')+' km';
+  const fbStand=n=>Math.round(+n||0).toLocaleString('de-DE')+' km';
+  const fbStandZeile=()=>fb.stand&&fb.stand.km!=null?'<span>Kilometerstand <b>'+fbStand(fb.stand.km)+'</b> · '+fbZeit(fb.stand.am)+'</span>':'';
   function fahrtKachel(delay){
     const a=el('div','glass tile fb rise'); a.id='fbk'; a.style.animationDelay=delay+'ms';
     const glow=el('div','glow'); Object.assign(glow.style,{width:'240px',height:'240px',right:'-90px',top:'-140px',background:'radial-gradient(circle, rgba(76,217,138,.4), rgba(76,217,138,0) 70%)'}); a.append(glow);
@@ -815,10 +817,10 @@ h1{margin:0;font:800 40px/1.02 "Bricolage Grotesque",Geist,sans-serif;letter-spa
     if(fb.fehler){b.innerHTML='<span class="fb-err">'+fb.fehler.replace(/</g,'&lt;')+'</span>';return}
     if(!fb.offen){b.innerHTML='<span>'+(fb.laedt?'Fahrten werden geladen …':'–')+'</span>';return}
     const n=fb.offen.length;
-    if(!n){b.innerHTML='<span class="fb-ok">✓ Alle Fahrten zugeordnet</span>';return}
+    if(!n){b.innerHTML='<span class="fb-ok">✓ Alle Fahrten zugeordnet</span>'+fbStandZeile();return}
     const km=fb.offen.reduce((t,f)=>t+(+f.km||0),0);
     b.innerHTML='<div class="fb-zahl">'+n+'<small>'+(n===1?'Fahrt':'Fahrten')+' ohne Zweck · '+fbKm(km)+'</small></div>'
-      +fb.offen.slice(0,2).map(f=>'<span><b>'+fbZeit(f.start)+'</b> · '+fbOrt(f.von)+' → '+fbOrt(f.nach)+' · '+fbKm(f.km)+'</span>').join('');
+      +fb.offen.slice(0,2).map(f=>'<span><b>'+fbZeit(f.start)+'</b> · '+fbOrt(f.von)+' → '+fbOrt(f.nach)+' · '+fbKm(f.km)+'</span>').join('')+fbStandZeile();
   }
   let fbSheet=null;
   function fbOeffnen(){
@@ -835,20 +837,22 @@ h1{margin:0;font:800 40px/1.02 "Bricolage Grotesque",Geist,sans-serif;letter-spa
     function zeichne(){
       liste.replaceChildren(); info.replaceChildren();
       if(!fbCode()||fb.fehler==='code'){
-        info.textContent='Code für das Fahrtenbuch eingeben (Secret FB_HANDY in Supabase):';
+        info.textContent='Code für das Fahrtenbuch eingeben (derselbe wie im Secret FB_HANDY):';
         const inp=el('input'); inp.type='password'; inp.placeholder='Code'; const ok=el('button','fb-save','Verbinden'); ok.type='button';
         ok.addEventListener('click',()=>{try{localStorage.setItem('fb_code',inp.value.trim())}catch(e){} fb.fehler=''; ladeFahrten(false)});
         const li=el('li'); li.style.display='flex'; li.style.flexDirection='column'; li.style.gap='8px'; li.append(inp,ok); liste.append(li); return;
       }
       const hol=el('button','ds-link',fb.laedt?'holt …':'↻ Fahrten von heute bei Vialatm holen'); hol.type='button'; hol.addEventListener('click',()=>ladeFahrten(true));
       info.append(fb.fehler?Object.assign(el('span','fb-err',fb.fehler+' · '),{}):'',hol);
+      if(fb.stand&&fb.stand.km!=null){const z=el('div'); z.innerHTML=fbStandZeile(); info.append(z)}
       if(!fb.offen){liste.append(el('li','fb-msg','Wird geladen …'));return}
       if(!fb.offen.length){liste.append(el('li','fb-msg fb-ok','✓ Alle Fahrten zugeordnet'));return}
       fb.offen.forEach((f,i)=>{
         const li=el('li'), box=el('div','fb-f'+(fb.auf===f.id?' auf':''));
         const k=el('button','fb-kopf'); k.type='button';
         const l=el('div'); l.append(el('span',null,fbOrt(f.von)+' → '+fbOrt(f.nach)),el('small',null,fbZeit(f.start)+(f.ende?'–'+new Date(f.ende).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'')));
-        k.append(l,el('span','fb-km',fbKm(f.km))); k.addEventListener('click',()=>{fb.auf=fb.auf===f.id?null:f.id;zeichne()});
+        const r=el('div'); r.style.textAlign='right'; r.append(el('span','fb-km',fbKm(f.km))); if(f.km_ende!=null) r.append(el('small',null,fbStand(f.km_ende)));
+        k.append(l,r); k.addEventListener('click',()=>{fb.auf=fb.auf===f.id?null:f.id;zeichne()});
         box.append(k);
         if(fb.auf===f.id) box.append(form(f,i));
         li.append(box); liste.append(li);
